@@ -1,0 +1,42 @@
+name: Refresh portfolio pages
+on:
+  push:
+    branches: [main]
+    paths:
+      - portfolio.js
+      - navigation.js
+      - index.html
+      - viewer.js
+      - portfolio.css
+      - build-pages.cjs
+      - .github/workflows/portfolio.yml
+  workflow_dispatch:
+concurrency:
+  group: portfolio-pages
+  cancel-in-progress: false
+permissions:
+  contents: write
+  pages: write
+jobs:
+  generate:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@de0fac2e4500dabe0009e67214ff5f5447ce83dd # v6.0.2
+        with:
+          ref: main
+      - name: Rebuild static pages and sitemap
+        run: |
+          node build-pages.cjs
+          git add index.html about/index.html experience/index.html skills/index.html projects/index.html awards/index.html sitemap.xml
+          if git diff --cached --quiet; then exit 0; fi
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git commit -m "Refresh portfolio pages"
+          git push origin HEAD:main
+          echo "rebuilt=true" >> "$GITHUB_ENV"
+      - name: Publish generated pages
+        if: env.rebuilt == 'true' || github.event_name == 'workflow_dispatch'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh api --method POST "repos/$GITHUB_REPOSITORY/pages/builds" --silent
