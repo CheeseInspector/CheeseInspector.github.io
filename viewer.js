@@ -20,7 +20,7 @@ function placeLabels(height,unit,cx,narrow,midY){
  // The largest horizontal radius of any rotated mesh is 47.21 units.
  const gap=narrow?Math.min(20,map.clientWidth*.04):Math.min(52,map.clientWidth*.036);
  map.style.setProperty('--column',(cx+48*unit+gap)+'px');
- const step=Math.max(48,Math.min(height*.168,Math.max(62,unit*37)));
+ const step=Math.min(Math.max(36,(height-44)/4),Math.max(48,Math.min(height*.168,Math.max(62,unit*37))));
  links.forEach((a,i)=>a.style.setProperty('--row',(midY+(i-2)*step)+'px'));
 }
 // Rotate back along the shortest arc to the view used for section selection.
@@ -46,7 +46,7 @@ function returnArc(from,to){
  }
 }
 let hover=-1,drag=null,frame=0,ids,W,H;
-const selected=()=>links.findIndex(a=>a.hash===location.hash);
+const selected=sectionIndex;
 let target=selected(),roi=target,progress=target<0?0:1,motion=null;
 // Rotate each upper endplate toward the viewer, correcting the lumbar curve.
 function superior(i){
@@ -119,8 +119,8 @@ function draw(now){
  reader.hidden=target<0;
  const width=map.clientWidth,height=map.clientHeight;
  const narrow=matchMedia('(max-width:850px),(max-aspect-ratio:1/1)').matches;
- const inset=narrow||height<640||width*.382-height*.19<Math.max(376,width*.28)
-  ? (height<=540?118:154) : 0;
+ const inset=narrow ? (height<=540?118:154) : 0;
+ const axisX=narrow?width*.267:Math.max(width*.382,Math.min(width*.48,Math.min(334,width*.27)+height*.195));
  const midY=(height+inset)/2;
  const fullCSS=Math.min(width*(narrow ? .495 : .48)/92,(height-inset)/(narrow?222:211));
  // Match the animation endpoint to the inline icon, even for wrapped titles.
@@ -131,7 +131,7 @@ function draw(now){
  // path from its projected centre to the title, rotating about its own centre.
  const travel=progress*progress*(2-progress);
  const unit=fullCSS+(detailCSS-fullCSS)*travel;
- const cx=width*(narrow ? .267 : .382)*(1-travel)+(box?box.left+box.width/2:0)*travel;
+ const cx=axisX*(1-travel)+(box?box.left+box.width/2:0)*travel;
  const cy=midY*(1-travel)+(box?box.top+reader.scrollTop+box.height/2:0)*travel;
  // Render a high-resolution crop around the bones, not the surrounding empty page.
  // Keep the gentle lumbar curve while bringing L5 closer to L4.
@@ -170,7 +170,7 @@ function draw(now){
   const [xx,xy,xz,yx,yy,yz,zx,zy,zz]=progress&&!selectedLevel?overview:R;
   const zoom=selectedLevel?unit*scale:full;
   const ox=selectedLevel?0:shift(i),oy=selectedLevel?0:(2-i)*37;
-  const originX=selectedLevel?centerX+dx*scale:(width*(narrow ? .267 : .382)-left)*scale;
+  const originX=selectedLevel?centerX+dx*scale:(axisX-left)*scale;
   const originY=selectedLevel?centerY-dy*scale:(midY-top)*scale;
   for(let j=0;j<v.length/3;j++){
    let a=v[3*j]/500,b=v[3*j+1]/500,z=v[3*j+2]/500;
@@ -266,8 +266,8 @@ window.addEventListener('keydown',e=>{
  const delta={ArrowLeft:[-.15,0],ArrowRight:[.15,0],ArrowUp:[0,-.15],ArrowDown:[0,.15]}[e.key];
  if(delta){introStart=null;e.preventDefault();orbit(...delta);update()}
 });
-window.addEventListener('hashchange',focusRegion);new ResizeObserver(update).observe(map);toggle.addEventListener("click",()=>{if(introStart!==null){introStart=null;turn=0;orbit(0,0)}update()});
-fetch('bones.bin').then(r=>r.arrayBuffer()).then(data=>{
+window.addEventListener('sectionchange',focusRegion);new ResizeObserver(update).observe(map);toggle.addEventListener("click",()=>{if(introStart!==null){introStart=null;turn=0;orbit(0,0)}update()});
+fetch('/bones.bin').then(r=>r.arrayBuffer()).then(data=>{
  let offset=0;
  for(let i=0;i<5;i++){
   const [count,len]=new Uint32Array(data.slice(offset,offset+8));offset+=8;

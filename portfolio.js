@@ -107,3 +107,5 @@ const portfolio = {
   ["Certifications","TCPS2, WHMIS"]
  ]
 };
+
+if(typeof module!=='undefined')module.exports=portfolio;

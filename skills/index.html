@@ -1,0 +1,75 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Skills — Luka Cepuran</title>
+<meta name="description" content="Luka Cepuran’s engineering skills in CAD, finite element analysis, additive manufacturing, medical imaging and programming.">
+<link rel="canonical" href="https://lukacepuran.ca/skills/">
+<link rel="stylesheet" href="/portfolio.css?v=27">
+<noscript><style>#toggle,.boneIcon{display:none!important}#map:not(.focused){display:flex;flex-direction:column;align-items:center;padding-top:165px;overflow:auto}#map:not(.focused) a{position:static;transform:none}</style></noscript>
+<body class="focused">
+
+<header><div class="brand"><h1>Luka Cepuran<b class="homeOnly" style="font-weight:inherit">’s <span>website</span></b></h1><p class="tagline">Biomedical Engineering<b> · </b><span>University of Waterloo</span></p><div class="homeLinks"><a id="email" href="mailto:lcepuran@uwaterloo.ca">lcepuran@uwaterloo.ca</a><a id="resume" href="/Luka-Cepuran-Resume.pdf" type="application/pdf" target="_blank" rel="noopener">Résumé (PDF) ↗</a></div><div class="homeLinks profiles"><a href="https://www.linkedin.com/in/luka-cepuran/" target="_blank" rel="noopener">LinkedIn ↗</a><a href="https://github.com/CheeseInspector" target="_blank" rel="noopener">GitHub ↗</a></div></div><button id="toggle">List view</button></header>
+<a id="back" href="/">Back</a>
+<main class="focused" id="map" aria-label="Luka Cepuran sections"><a href="/about/" style="--initial-row:16%;--fraction:0.1"><span class="level">L1</span>About</a>
+<a href="/experience/" style="--initial-row:33%;--fraction:0.3"><span class="level">L2</span>Experience</a>
+<a href="/skills/" style="--initial-row:50%;--fraction:0.5"><span class="level">L3</span>Skills</a>
+<a href="/projects/" style="--initial-row:67%;--fraction:0.7"><span class="level">L4</span>Projects</a>
+<a href="/awards/" style="--initial-row:84%;--fraction:0.9"><span class="level">L5</span>Awards</a></main>
+<button id="reset" hidden>Reset view</button>
+<section id="reader" tabindex="0" aria-label="Section details"><article><h2 class="sectionTitle"><canvas class="boneIcon" aria-hidden="true"></canvas>Skills & Proficiencies</h2><dl class="skills"><div><dt>Mechanical Design & CAD Modeling</dt><dd>SolidWorks, SolidWorks Simulation, Autodesk Fusion, Autodesk Netfabb, Materialise Magics, Materialise 3-matic, nTop, Abaqus</dd></div><div><dt>Medical Image Segmentation</dt><dd>Materialise Mimics, 3D Slicer</dd></div><div><dt>Additive Manufacturing</dt><dd>3D Printing, DMLS, DLP, FDM, SLA, SLS</dd></div><div><dt>Data Analysis</dt><dd>Splunk, Jira, Python</dd></div><div><dt>Engineering Practices</dt><dd>Patent Drafting, Research Documentation and Frameworks, System Optimization, Process Automation, Machining, FEA, µCT Imaging and Analysis</dd></div><div><dt>Programming & Automation</dt><dd>C++, AutoHotKey, Python</dd></div><div><dt>Certifications</dt><dd>TCPS2, WHMIS</dd></div></dl><nav><a href="/experience/">‹ Experience</a><a href="/projects/">Projects ›</a></nav></article></section>
+
+<script src="/portfolio.js?v=27"></script>
+<script src="/navigation.js?v=27"></script>
+<script>
+const map=document.querySelector('#map'),back=document.querySelector('#back'),toggle=document.querySelector('#toggle');
+const reader=document.querySelector('#reader'),reset=document.querySelector('#reset');
+function sectionIndex(){
+ return paths.indexOf(location.pathname.replace(/index\.html$/,'').replace(/\/?$/,'/'));
+}
+let current;
+function route(){
+ const old=names.findIndex(n=>n.toLowerCase()===location.hash.slice(1).toLowerCase());
+ if(old>=0)history.replaceState(history.state,'',paths[old]+location.search);
+ const i=sectionIndex();
+ if(current===i)return;
+ const previous=current;
+ current=i;
+ for(const el of [map,document.body])el.classList.toggle('focused',i>=0);
+ reader.querySelectorAll('video').forEach(v=>v.pause());
+ back.hidden=i<0;
+ reader.hidden=i<0;
+ if(i>=0){
+  reader.innerHTML=article(i,portfolio);
+  reader.querySelectorAll('details').forEach(d=>d.ontoggle=()=>{if(!d.open)d.querySelector('video')?.pause()});
+  reader.scrollTop=0;
+ }
+ document.title=pageTitle(i);
+ document.querySelector('link[rel=canonical]').href='https://lukacepuran.ca'+(paths[i]||'/');
+ document.querySelector('meta[name=description]').content=descriptions[i+1];
+ if(previous!==undefined){
+  if(i<0){if(document.activeElement.matches(':focus-visible'))map.querySelectorAll('a')[previous]?.focus({preventScroll:true})}
+  else if(document.activeElement.matches(':focus-visible'))back.focus({preventScroll:true});
+  window.dispatchEvent(new Event('sectionchange'));
+ }
+}
+toggle.onclick=()=>{
+ const list=map.classList.toggle('list');document.body.classList.toggle('list',list);
+ toggle.textContent=list?'Spine view':'List view'
+};
+
+document.addEventListener('click',e=>{
+ const a=e.target.closest('#map a,#reader nav a,#back');
+ if(!a||e.defaultPrevented||e.button||e.metaKey||e.ctrlKey||e.shiftKey||e.altKey)return;
+ e.preventDefault();
+ if(a===back&&history.state?.fromPortfolio){history.back();return}
+ if(current<0)history.pushState({fromPortfolio:true},'',a.pathname);
+ else history.replaceState(a===back?null:history.state,'',a.pathname);
+ route();
+});
+window.addEventListener('popstate',route);
+window.addEventListener('hashchange',route);
+route();
+</script>
+<script src="/viewer.js?v=27"></script>
+</body></html>
