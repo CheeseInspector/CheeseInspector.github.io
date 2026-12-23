@@ -1,0 +1,246 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Luka Cepuran’s website</title>
+<style>
+*{box-sizing:border-box}
+:root{--heading:#a9dadb;color-scheme:dark;background:#32324d;color:#f6f6fc;font:16px Arial,Helvetica,sans-serif}
+body{margin:0;--edge:clamp(20px,4vw,80px)}
+button,a{font:inherit;color:inherit;cursor:pointer;background:none;border:none;text-decoration:none}
+button{padding:12px 0}button:hover,button:focus-visible{text-decoration:underline;text-underline-offset:6px}
+header{position:absolute;inset:16px var(--edge) auto;display:flex;align-items:center;justify-content:space-between;z-index:4;pointer-events:none}
+header button,header a{pointer-events:auto}
+header{z-index:7;align-items:flex-start}
+.brand{padding-top:8px}
+.homeLinks{display:flex;align-items:center;gap:14px;margin-top:7px;color:#e4e4ef;font-size:clamp(14px,1.05vw,18px)}
+.homeLinks a+a{border-left:1px solid #ffffff47;padding-left:14px}
+.homeLinks a:hover{text-decoration:underline;text-underline-offset:4px}
+body.focused .homeLinks,body.focused #toggle{display:none}
+h1{font-size:clamp(25px,2.4vw,39px);font-weight:500;letter-spacing:-.06em;margin:0}
+#toggle,#back{font-size:17px;display:flex;align-items:center;gap:10px}
+#toggle{font-size:clamp(19px,1.65vw,26px);letter-spacing:-.025em;gap:12px}
+#toggle:before{content:'';width:1.1em;height:.62em;border-block:1px solid; background:linear-gradient(currentColor,currentColor) center/100% 1px no-repeat}
+#back:before{content:'';display:inline-block;width:9px;height:9px;border-bottom:1.5px solid;border-left:1.5px solid;transform:rotate(45deg)}
+#back:focus:not(:focus-visible){outline:none}
+#back{position:absolute;top:16px;right:var(--edge);z-index:7}
+#back[hidden],body.focused #toggle,body.focused .homeLinks,body.focused #map a{visibility:hidden;opacity:0;pointer-events:none}
+#map{position:relative;isolation:isolate;height:100svh;min-height:320px;overflow:hidden}
+canvas{position:absolute;inset:0;width:100%;height:100%;cursor:grab;touch-action:none;user-select:none}
+canvas:active{cursor:grabbing}
+#map a{position:absolute;display:flex;align-items:center;justify-content:flex-start;gap:14px;transform:translateY(-50%);min-height:48px;letter-spacing:-.04em;font-size:clamp(24px,2.25vw,38px);z-index:2}
+#map:not(.list) a{top:var(--row,var(--initial-row));left:var(--column,60%);padding:8px 0;gap:clamp(9px,1.1vw,18px)}
+.level{font:14px Arial;letter-spacing:.02em;color:#d5cfda}
+a.hover,a:focus-visible,a:hover,a.hover .level{color:#c4c1f5}
+
+#map.list:not(.focused) canvas{display:none}
+#map.list a{top:var(--initial-row);flex-direction:row;left:50%;right:auto;transform:translate(-50%,-50%);width:min(560px,80vw);padding:15px 0;border-bottom:1px solid #ffffff47}
+#map.focused canvas,#map.moving canvas{pointer-events:none;cursor:default;touch-action:auto}
+#toggle[hidden]{display:none}
+#map.moving{z-index:6;pointer-events:none}
+
+#map.moving ~ #reader{pointer-events:none;overflow-y:hidden;scrollbar-gutter:stable}
+#map.moving ~ #reader .boneIcon{visibility:hidden}
+@media(max-width:850px),(max-aspect-ratio:1/1){
+ #map:not(.list) a{gap:1.6vw;font-size:clamp(16px,4.6vw,28px)}
+ .line{width:3vw;flex-shrink:1}.level{font-size:12px}
+ header,#back{top:9px}
+}
+@media(prefers-reduced-motion:no-preference){header,a{transition:opacity .22s,visibility .22s,color .15s}}
+
+#reader{position:absolute;z-index:5;inset:76px 0 0;overflow-y:auto;padding:16px var(--edge) 52px;scrollbar-gutter:stable;scrollbar-color:#8a889e transparent;overscroll-behavior:contain}
+#reader[hidden]{display:block;visibility:hidden;pointer-events:none}
+#reader article{margin:auto;max-width:1480px}
+#reader h2{font-weight:500;font-size:clamp(29px,3.25vw,58px);letter-spacing:-.055em;margin:0 0 30px}
+details{border-top:1px solid #ffffff40}
+details:last-of-type{border-bottom:1px solid #ffffff40}
+summary{font-size:clamp(19px,1.55vw,28px);letter-spacing:-.025em;display:flex;align-items:center;gap:16px;cursor:pointer;list-style:none;padding:21px 0}
+summary::-webkit-details-marker{display:none}
+summary:after{content:'+';margin-left:auto;color:var(--heading)}
+details[open] summary:after{content:'−'}
+summary:hover{color:#c4c1f5}
+#reader p{color:#d0cdda;line-height:1.55;margin:0 0 18px}
+#reader h3{font-size:16px;font-weight:500;letter-spacing:-.015em;margin:0 0 5px;color:var(--heading)}
+#reader nav{display:grid;grid-template-columns:1fr 1fr;align-items:center;gap:12px;margin-top:26px}
+#reader nav button:first-child{justify-self:start}
+#reader nav button:last-child{justify-self:end}
+#reader nav button{color:#ddd7e2;font-size:15px}
+#reader nav button:hover{color:#fff}
+#reset{position:absolute;bottom:14px;right:var(--edge);z-index:4;font-size:15px}
+body:is(.list,.focused) #reset{display:none}
+@media(max-width:760px),(max-aspect-ratio:4/5){
+ #reader{top:68px;padding:8px var(--edge) 32px}
+ #reader h2{font-size:28px;margin-bottom:16px}
+ #reader summary{padding:16px 0}
+ #reset{bottom:6px;font-size:14px}
+}
+@media(max-width:380px){#map:not(.list) a{gap:4px;letter-spacing:-.05em}#reset{font-size:13px}}
+@media(max-height:490px) and (orientation:landscape){#reader{top:52px;padding-top:4px}#map:not(.list) a{font-size:19px}#map{min-height:300px}}
+#reader nav button{min-height:44px}
+.awards,.duties{margin:0;padding:0;list-style:none}
+.awards li{display:flex;align-items:baseline;justify-content:space-between;gap:20px;padding:20px 0;border-top:1px solid #ffffff40;font-size:clamp(18px,1.5vw,26px);line-height:1.35;letter-spacing:-.025em}
+.awards li:last-child{border-bottom:1px solid #ffffff40}
+.awards time{color:#c4c3e0;font-size:16px;font-variant-numeric:tabular-nums}
+.duties{list-style:disc;padding:0 0 14px 20px;color:#e5e3ed;line-height:1.55}
+.duties li{padding:0 0 10px 4px}
+.duties li::marker{color:#c4c3e0}
+.photos{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:clamp(8px,1vw,16px);margin:0 0 28px}
+.photos img{display:block;width:100%;aspect-ratio:4/5;object-fit:cover;border-radius:6px}
+@media(max-width:380px){#toggle{font-size:18px;gap:7px}h1{font-size:23px}.photos .photo{font-size:12px}}
+h1{font-size:clamp(23px,2.05vw,34px);letter-spacing:-.05em}
+h1 span{color:var(--heading)}
+body.focused h1 .homeOnly{display:none}
+#reader .subtitle{font-size:clamp(20px,1.7vw,27px);line-height:1.32;letter-spacing:-.025em}
+@media(max-width:550px){
+ h1 span{display:block;font-size:.76em;letter-spacing:-.035em;line-height:1.16}
+}
+@media(max-height:540px){header{top:3px}h1{font-size:20px}#toggle{font-size:17px}}
+#reader a{color:#e0dfff;text-decoration:underline;text-underline-offset:4px;overflow-wrap:anywhere}
+#reader a:hover,#reader a:focus-visible{color:white}
+
+.experience{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:clamp(32px,5vw,84px)}
+#reader .subsection{font-size:clamp(24px,2.1vw,33px);margin:0 0 18px;color:var(--heading);letter-spacing:-.04em}
+#reader .experience summary{font-size:clamp(18px,1.4vw,23px);line-height:1.35;text-wrap:pretty}
+#reader .experience p{font-size:16px;color:#ceceea}
+@media(max-width:820px){.experience{grid-template-columns:1fr}}
+#reader h3{line-height:1.45;margin-bottom:12px}
+#reader p{color:#e5e3ed;line-height:1.65}
+#reader summary{line-height:1.27}
+#reader summary:after{flex:none}
+#reader .sectionTitle{display:flex;align-items:center;gap:.3em;line-height:1.08}
+#reader .boneIcon{position:static;flex:none;width:1.4em;height:1.4em;cursor:default;pointer-events:none}
+.unavailable .boneIcon{display:none}
+#reader .contact{display:flex;flex-wrap:wrap;gap:14px 32px}
+#reader .name,#reader .contactTitle{font-size:clamp(22px,2vw,32px);color:inherit;letter-spacing:-.04em}
+#reader .contactTitle{margin-top:26px}
+.skills{margin:0;border-bottom:1px solid #ffffff40}
+.skills div{display:grid;grid-template-columns:minmax(260px,30%) 1fr;gap:24px;align-items:baseline;padding:20px 0;border-top:1px solid #ffffff40}
+.skills dt{font-size:clamp(19px,1.55vw,28px);letter-spacing:-.025em}
+.skills dd{margin:0;color:#e5e3ed;line-height:1.6}
+@media(min-width:761px){
+ .photos:not(.pair) img{height:clamp(230px,31svh,400px);aspect-ratio:auto;object-position:center 35%}
+ .photos:not(.pair) a:nth-child(2) img{object-position:center 96%}
+ #reader p,.duties,.skills dd{font-size:clamp(16px,1.25vw,20px)}
+}
+@media(max-width:760px){
+ .skills div{grid-template-columns:1fr;gap:6px;padding:15px 0}
+ #reader .sectionTitle{font-size:clamp(22px,6.5vw,28px)}
+ .photos{margin-bottom:18px}
+}
+.volunteer{border-top:1px solid #ffffff40;padding:16px 0}
+.volunteer:last-child{border-bottom:1px solid #ffffff40}
+.volunteer h4{margin:0 0 6px;font-size:clamp(18px,1.4vw,23px);line-height:1.35;letter-spacing:-.025em;font-weight:400}
+#reader .volunteer p{margin:0;line-height:1.4}
+.project{padding:0 0 28px}
+.project.withPhotos{display:grid;grid-template-columns:1.15fr 1fr;align-items:start;gap:clamp(20px,3vw,56px)}
+#reader .project p:last-child{margin:0}
+.photos.pair{display:flex;align-items:flex-start;gap:12px;margin:0}
+.photos.pair a{flex:var(--ratio) 1 0;min-width:0}
+.photos.pair img{aspect-ratio:var(--ratio);height:auto}
+.articleLink{display:inline-block;line-height:1.55}
+@media(max-width:900px){
+ .project.withPhotos{grid-template-columns:1fr}
+ .photos.pair{width:100%;max-width:560px}
+}
+@media(max-width:550px){
+ .brand{padding-top:4px}
+ .homeLinks{gap:10px;font-size:clamp(13px,3.7vw,14px);margin-top:8px;white-space:nowrap}
+ #toggle{position:absolute;right:0;top:0;white-space:nowrap}
+ .homeLinks a+a{padding-left:10px}
+ #toggle{font-size:17px;gap:7px}
+}
+@media(max-height:540px){
+ .brand{padding-top:8px}
+ h1 span{display:inline;font-size:inherit}
+ .homeLinks{font-size:13px;margin-top:4px}
+ #back{top:3px}
+}
+#map.list a{top:calc(92px + (100svh - 110px)*var(--fraction))}
+@media(max-height:490px){
+ #map.list:not(.focused){overflow-y:auto}
+ #map.list:not(.focused) a{top:calc(72px + max(260px,100svh - 90px)*var(--fraction));padding:8px 0}
+}
+</style>
+<header><div class="brand"><h1>Luka Cepuran<b class="homeOnly" style="font-weight:inherit">’s <span>website</span></b></h1><div class="homeLinks"><a id="email"></a><a id="resume" href="Luka-Cepuran-Resume.pdf" type="application/pdf" target="_blank" rel="noopener">Résumé (PDF) ↗</a></div></div><button id="toggle">List view</button></header>
+<button id="back" hidden>Back</button>
+<main id="map" aria-label="Luka Cepuran sections"></main>
+<button id="reset" hidden>Reset view</button>
+<section id="reader" hidden tabindex="0" aria-label="Section details"></section>
+
+<script src="portfolio.js?v=17"></script>
+<script>
+const names=['About','Experience','Skills','Projects','Awards'],map=document.querySelector('#map'),back=document.querySelector('#back'),toggle=document.querySelector('#toggle');
+const email=document.querySelector('#email');
+[email.textContent,email.href]=portfolio.contact[0];
+names.forEach((name,i)=>{
+ const a=document.createElement('a');a.href='#'+name.toLowerCase();a.style.setProperty('--initial-row',(16+i*17)+'%');
+ a.innerHTML='<span class="level">L'+(i+1)+'</span>'+name;
+ a.style.setProperty('--fraction',(i+.5)/5);map.append(a)
+});
+const reader=document.querySelector('#reader'), reset=document.querySelector('#reset');
+const portraits=[['orientation','Wearing hard hats at Waterloo orientation'],['travel','Standing outside a domed church'],['golf','Walking on the golf course at sunset']];
+const projectPhotos=[
+ [['implant','Titanium lattice implant on the build plate'],['spine','Printed spine model']],
+ [['skull','Printed skull model'],['skull-interior','Inside the surgical model']],
+ [['mechanism','Gear assembly and soldering iron'],['prosthetic','Testing the EMG-controlled prosthetic']]
+];
+const ratios={implant:835/862,spine:653/871,skull:653/871,'skull-interior':1162/871,mechanism:400/533,prosthetic:720/1280};
+function gallery(items){
+ if(!items)return '';
+ return '<div class="photos '+(items.length===2?'pair':'')+'">'+items.map(([file,alt])=>'<a style="--ratio:'+(ratios[file]||1)+'" href="images/'+file+'.webp" target="_blank" rel="noopener"><img loading="lazy" src="images/'+file+'.webp" alt="'+alt+'"></a>').join('')+'</div>';
+}
+function prepareReader(i){
+ reader.hidden=true;
+ if(i<0)return;
+ const p=portfolio;
+ const title=[p.about,names[1],p.skillsHeading,p.projectHeading,names[4]][i];
+ const disclosure=(heading,content)=>'<details><summary>'+heading+'</summary>'+content+'</details>';
+ const paragraph=value=>'<p>'+value+'</p>';
+ const subtitle=value=>'<h3 class="subtitle">'+value+'</h3>';
+ const contacts=p.contact.map(([text,url])=>'<a href="'+url+'">'+text+'</a>').join('');
+ let content='';
+ if(i===0){
+  const photos=gallery(portraits);
+  content=photos+'<h3 class="name">'+p.name+'</h3>'+subtitle(p.intro.join(' '))+paragraph(p.bio)+paragraph(p.graduation)+'<h3 class="contactTitle">Contact</h3><div class="contact">'+contacts+'</div>';
+ }else if(i===1){
+  const column=(title,entries)=>'<section><h3 class="subsection">'+title+'</h3>'+entries.join('')+'</section>';
+  const jobs=p.roles.map(([role,company,dates,bullets])=>{
+   const [employer,city,country]=company.split(', ');
+   const heading=employer.replace('Orthopedic Biomechanics Lab - University of Waterloo','University of Waterloo (Orthopedic Biomechanics Lab)')+' - '+role;
+   return disclosure(heading,paragraph(city+', '+country+' · '+dates)+'<ul class="duties">'+bullets.map(item=>'<li>'+item+'</li>').join('')+'</ul>');
+  });
+  const volunteering=p.volunteering.map(([role,dates])=>'<div class="volunteer"><h4>'+role+'</h4>'+paragraph(dates)+'</div>');
+  content='<div class="experience">'+column(p.professional,jobs)+column(p.leadership,volunteering)+'</div>';
+ }else if(i===2){
+  content='<dl class="skills">'+p.skills.map(([skill,tools])=>'<div><dt>'+skill+'</dt><dd>'+tools+'</dd></div>').join('')+'</dl>';
+ }else if(i===3){
+  content=p.projects.map(([project,organization,description],j)=>{
+   const photos=gallery(projectPhotos[j]);
+   const article=project==='EMG Controlled Prosthetic'?'<a class="articleLink" href="'+p.article+'" target="_blank" rel="noopener">University of Waterloo article — Building a Solder Man ↗</a>':'';
+   return disclosure(project,'<div class="project'+(photos?' withPhotos':'')+'"><div>'+subtitle(organization)+paragraph(description)+article+'</div>'+photos+'</div>');
+  }).join('');
+ }else{
+  content='<ul class="awards">'+p.awards.map(([name,year])=>'<li><span>'+name+'</span><time>'+year+'</time></li>').join('')+'</ul>';
+ }
+ const prev=(i+4)%5,next=(i+1)%5;
+ reader.innerHTML='<article><h2 class="sectionTitle"><canvas class="boneIcon" aria-hidden="true"></canvas>'+title+'</h2>'+content+'<nav><button data-section="'+prev+'">‹ '+names[prev]+'</button><button data-section="'+next+'">'+names[next]+' ›</button></nav></article>';
+ reader.querySelectorAll('button').forEach(b=>b.onclick=()=>{location.hash=names[b.dataset.section].toLowerCase()});
+ reader.scrollTop=0;
+}
+function render(){
+ const i=names.findIndex(n=>n.toLowerCase()===location.hash.slice(1));
+ for(const el of [map,document.body])el.classList.toggle('focused',i>=0);
+ prepareReader(i);
+ back.hidden=i<0;
+ if(i>=0&&document.body.classList.contains('unavailable'))reader.hidden=false;
+ document.title=i<0?'Luka Cepuran’s website':names[i]+' — Luka Cepuran';
+ if(i>=0&&document.activeElement.matches('a:focus-visible'))back.focus({preventScroll:true});
+}
+toggle.onclick=()=>{
+ const list=map.classList.toggle('list');document.body.classList.toggle('list',list);
+ toggle.textContent=list?'Spine view':'List view'
+};
+back.onclick=()=>{location.hash=''};
+window.addEventListener('hashchange',render);render()
+</script>
+<script src="viewer.js?v=17"></script></html>
