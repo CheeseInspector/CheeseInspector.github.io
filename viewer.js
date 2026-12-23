@@ -1,8 +1,93 @@
-// Software 3D renderer. An ID buffer lets a tap select the visible surface, even where the bones overlap.
+// Interactive 3D renderer. An ID buffer lets a tap select the visible surface, even where the bones overlap.
 const links=[...map.querySelectorAll('a')],stage=document.createElement('canvas');
 stage.id='stage';stage.setAttribute('aria-hidden','true');map.append(stage);
 const highRes=document.createElement("canvas");
 const ctx=stage.getContext('2d'),bones=[],start=2.69;
+
+// Keep the meshes on the GPU for motion. The stationary renderer below
+// still resolves the high-resolution image and exact click targets.
+function motionRenderer(){
+ const surface=document.createElement('canvas');
+ const gl=surface.getContext('webgl',{antialias:true,alpha:true,failIfMajorPerformanceCaveat:true});
+ if(!gl)return null;
+ function shader(kind,source){
+  const sh=gl.createShader(kind);
+  gl.shaderSource(sh,source);gl.compileShader(sh);return sh;
+ }
+ const program=gl.createProgram();
+ gl.attachShader(program,shader(gl.VERTEX_SHADER,`
+  attribute vec3 position;
+  attribute vec4 normal;
+  uniform mat3 rotation;
+  uniform vec4 level;
+  uniform vec4 projection;
+  uniform float lift;
+  varying mediump float light;
+  void main(){
+   mat2 tilt=mat2(level.x,level.y,-level.y,level.x);
+   vec3 p=position/500.0;
+   p.xy=tilt*p.xy+level.zw;
+   vec3 view=rotation*p;
+   gl_Position=vec4(projection.xy+projection.zw*view.xy,-(view.z+lift)/512.0,1.0);
+   vec3 n=rotation*vec3(tilt*normal.xy,normal.z);
+   float d=.5*dot(n,vec3(-.34,.78,.52))+.5;
+   float rim=1.0-n.z;
+   light=min(1.0,(.27+.65*d*d+.16*max(0.0,n.z)+.13*rim*rim+.08*n.x)*max(.16,normal.w));
+  }`));
+ gl.attachShader(program,shader(gl.FRAGMENT_SHADER,`
+  precision mediump float;
+  varying float light;
+  uniform vec2 style;
+  void main(){
+   float f=light;
+   vec3 bone=vec3(95.,66.,47.)+vec3(151.,162.,156.)*f+vec3(-21.,-11.,27.)*f*f*f;
+   vec3 purple=vec3(52.,51.,80.)+vec3(122.,118.,151.)*f;
+   float grain=(fract(fract(dot(gl_FragCoord.xy,vec2(.0671,.00584)))*52.98)-.5)*7.;
+   gl_FragColor=vec4((mix(bone,purple,style.y)+grain)*(style.x/255.),style.x);
+  }`));
+ gl.bindAttribLocation(program,0,'position');gl.bindAttribLocation(program,1,'normal');
+ gl.linkProgram(program);
+ if(!gl.getProgramParameter(program,gl.LINK_STATUS))return null;
+ gl.useProgram(program);
+ const uniform=name=>gl.getUniformLocation(program,name);
+ const rot=uniform('rotation'),level=uniform('level'),projection=uniform('projection'),lift=uniform('lift'),style=uniform('style');
+ function upload(data,type=gl.ARRAY_BUFFER){
+  const buffer=gl.createBuffer();gl.bindBuffer(type,buffer);gl.bufferData(type,data,gl.STATIC_DRAW);return buffer;
+ }
+ const meshes=bones.map(b=>[upload(b.v),upload(b.n),upload(b.faces,gl.ELEMENT_ARRAY_BUFFER)]);
+ gl.enable(gl.DEPTH_TEST);gl.enable(gl.CULL_FACE);gl.frontFace(gl.CW);
+ gl.enableVertexAttribArray(0);gl.enableVertexAttribArray(1);
+ surface.addEventListener('webglcontextlost',()=>{gpu=null;update()});
+ return {
+  begin(w,h){
+   if(gl.isContextLost())return false;
+   if(surface.width!==w||surface.height!==h){surface.width=w;surface.height=h}
+   gl.viewport(0,0,w,h);gl.clear(gl.COLOR_BUFFER_BIT|gl.DEPTH_BUFFER_BIT);
+   return true;
+  },
+  bone(i,m,c,s,x,y,px,py,k,z,a,lit){
+   const [v,n,faces]=meshes[i];
+   gl.bindBuffer(gl.ARRAY_BUFFER,v);gl.vertexAttribPointer(0,3,gl.SHORT,false,0,0);
+   gl.bindBuffer(gl.ARRAY_BUFFER,n);gl.vertexAttribPointer(1,4,gl.BYTE,true,0,0);
+   gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER,faces);
+   gl.uniformMatrix3fv(rot,false,[m[0],m[3],m[6],m[1],m[4],m[7],m[2],m[5],m[8]]);
+   gl.uniform4f(level,c,s,x,y);
+   gl.uniform4f(projection,2*px/W-1,1-2*py/H,2*k/W,2*k/H);
+   gl.uniform1f(lift,z);gl.uniform2f(style,a,lit?1:0);
+   gl.drawElements(gl.TRIANGLES,bones[i].faces.length,gl.UNSIGNED_SHORT,0);
+  },
+  surface
+ };
+}
+let gpu=null,hitReady=false,cacheKey='',img,depth,shades,lastHover=-1;
+// Reuse final lighting for a new hover colour without projecting the mesh again.
+function paint(pix,p,f,active,alpha){
+ const grain=((Math.imul(p^(p>>>7),1597334677)>>>24)-128)*.028;
+ const cool=f*f*f;
+ p*=4;pix[p]=active?52+122*f+grain:95+151*f-21*cool+grain;
+ pix[p+1]=active?51+118*f+grain:66+162*f-11*cool+grain;
+ pix[p+2]=active?80+151*f+grain:47+156*f+27*cool+grain;pix[p+3]=alpha*255;
+}
 
 // World-up orbit. Horizontal drag turns the column, vertical drag tilts it.
 let R,turn=0,pitch=.198,introStart=null;
@@ -55,6 +140,7 @@ function superior(i){
 }
 if(target>=0)R=superior(target);
 function focusRegion(){
+ if(document.body.classList.contains("unavailable")){target=selected();reader.hidden=target<0;return}
  introStart=null;
  const next=selected();
  if(next===target)return;
@@ -142,13 +228,14 @@ function draw(now){
  const dy=fullCSS*(1-travel)*(overview[3]*shift(roi)+overview[4]*(2-roi)*37);
  const isolated=progress>=1/6;
  const lit=hover>=0&&target<0&&!motion&&!map.classList.contains("list");
- const pad=lit?24:5;
+ const pad=progress?5:24;
  const halfWidth=Math.min(width/2,Math.ceil(unit*51+pad));
  const halfHeight=Math.min(height/2,Math.ceil(unit*(isolated?51:108)+pad));
  const left=Math.floor(cx+(isolated?dx:0)-halfWidth),top=Math.floor(cy-(isolated?dy:0)-halfHeight);
  const cw=Math.ceil(2*halfWidth),ch=Math.ceil(2*halfHeight);
- const moving=motion||drag?.moved||introStart!==null;
- const scale=moving?Math.min(1.55,Math.sqrt(1150000/(cw*ch))):Math.min(3.2,Math.sqrt(5300000/(cw*ch)));
+ const moving=!!(motion||drag?.moved||introStart!==null);
+ const budget=moving?(gpu?1150000:480000):5300000;
+ const scale=Math.min(moving?(gpu?1.55:1.15):3.2,Math.sqrt(budget/(cw*ch)));
  W=Math.round(cw*scale);H=Math.round(ch*scale);
  if(!W||!H)return;
  Object.assign(stage.style,{left:left+'px',top:top+'px',width:cw+'px',height:ch+'px'});
@@ -156,14 +243,34 @@ function draw(now){
  const density=Math.min(scale,window.devicePixelRatio||1);
  const outW=Math.round(cw*density),outH=Math.round(ch*density);
  if(stage.width!==outW||stage.height!==outH){stage.width=outW;stage.height=outH}
- const img=ctx.createImageData(W,H),pix=img.data,depth=new Float32Array(W*H).fill(-1000);
- ids=new Int8Array(W*H).fill(-1);
+ const accelerated=moving&&gpu&&gpu.begin(W,H);
+ const key=!moving&&!progress?[width,height,W,H,turn,pitch,...R].join(','):'';
+ const reuse=key&&key===cacheKey;
+ cacheKey=key;
+ hitReady=!accelerated;
+ if(hitReady&&!reuse){
+  if(!img||img.width!==W||img.height!==H)img=ctx.createImageData(W,H);
+  else img.data.fill(0);
+  if(!depth||depth.length<W*H)depth=new Float32Array(W*H);
+  depth.fill(-1000,0,W*H);
+  if(!ids||ids.length<W*H)ids=new Int8Array(W*H);
+  ids.fill(-1,0,W*H);
+  if(key&&(!shades||shades.length<W*H))shades=new Uint8Array(W*H);
+ }
+ const pix=img?.data;
+ if(reuse&&lastHover!==hover){
+  for(let p=0;p<W*H;p++){
+   const id=ids[p];
+   if(id>=0&&(id===hover||id===lastHover))paint(pix,p,shades[p]/255,id===hover,1);
+  }
+ }
+ lastHover=hover;
 
  const full=fullCSS*scale;
  const centerX=(cx-left)*scale,centerY=(cy-top)*scale;
 
  // Frame the selected level and let the rest of the column recede.
- for(let i=0;i<5;i++){
+ if(!reuse)for(let i=0;i<5;i++){
   const selectedLevel=i===roi&&progress>0;
   const alpha=selectedLevel?1:Math.max(0,1-progress*6);
   if(!alpha)continue;
@@ -174,6 +281,10 @@ function draw(now){
   const ox=selectedLevel?0:shift(i),oy=selectedLevel?0:(2-i)*37;
   const originX=selectedLevel?centerX+dx*scale:(axisX-left)*scale;
   const originY=selectedLevel?centerY-dy*scale:(midY-top)*scale;
+  if(accelerated){
+   gpu.bone(i,progress&&!selectedLevel?overview:R,ca,sa,ox,oy,originX,originY,zoom,selectedLevel?progress*340:0,alpha,active);
+   continue;
+  }
   for(let j=0;j<v.length/3;j++){
    let a=v[3*j]/500,b=v[3*j+1]/500,z=v[3*j+2]/500;
    let x=a*ca-b*sa+ox,y=a*sa+b*ca+oy;
@@ -198,23 +309,24 @@ function draw(now){
     if(t<=depth[p])continue;
     depth[p]=t;ids[p]=i;
     let f=buf[a+3]*m+buf[b+3]*h+buf[c+3]*l;
-    const grain=((Math.imul(p^(p>>>7),1597334677)>>>24)-128)*.028;
-    const cool=f*f*f;
-    p*=4;pix[p]=active?52+122*f+grain:95+151*f-21*cool+grain;
-    pix[p+1]=active?51+118*f+grain:66+162*f-11*cool+grain;
-    pix[p+2]=active?80+151*f+grain:47+156*f+27*cool+grain;pix[p+3]=alpha*255
+    if(key)shades[p]=Math.round(f*255);
+    paint(pix,p,f,active,alpha);
    }
   }
  }
- if(outW===W&&outH===H)ctx.putImageData(img,0,0);
+ if(accelerated){
+  ctx.clearRect(0,0,outW,outH);
+  ctx.imageSmoothingQuality='low';
+  ctx.drawImage(gpu.surface,0,0,outW,outH);
+ }else if(outW===W&&outH===H)ctx.putImageData(img,0,0);
  else{
   if(highRes.width!==W||highRes.height!==H){highRes.width=W;highRes.height=H}
   highRes.getContext('2d').putImageData(img,0,0);
   ctx.clearRect(0,0,outW,outH);ctx.imageSmoothingEnabled=true;ctx.imageSmoothingQuality=moving?'medium':'high';
   ctx.drawImage(highRes,0,0,outW,outH);
  }
- if(lit)glow(hover,outW,outH,density);
- if(!progress&&!map.classList.contains('list'))placeLabels(height-inset,fullCSS,cx,narrow,midY);
+ if(lit&&!accelerated)glow(hover,outW,outH,density);
+ if(!progress&&!map.classList.contains('list')&&!reuse)placeLabels(height-inset,fullCSS,cx,narrow,midY);
  // Transfer the selected top view to the heading so it scrolls with the text.
  if(target>=0&&!motion&&icon){
   const size=Math.round(92*unit*scale);
@@ -226,6 +338,7 @@ function draw(now){
 
 }
 function hit(e){
+ if(!hitReady)return -1;
  const r=stage.getBoundingClientRect();
  return ids?.[Math.floor((e.clientY-r.top)*H/r.height)*W+Math.floor((e.clientX-r.left)*W/r.width)]??-1
 }
@@ -233,7 +346,9 @@ function highlight(i){if(i===hover)return;hover=i;links.forEach((a,j)=>a.classLi
 
 stage.onpointerdown=e=>{
  if(target>=0||motion||drag||![0,1].includes(e.button))return;
+ const needHit=!hitReady&&bones.length;
  introStart=null;orbit(0,0);
+ if(needHit){cancelAnimationFrame(frame);draw(performance.now())}
  e.preventDefault();stage.setPointerCapture(e.pointerId);
  drag={pointer:e.pointerId,x:e.clientX,y:e.clientY,id:target<0&&!motion?hit(e):-1,moved:false};
 };
@@ -278,8 +393,9 @@ fetch('/bones.bin').then(r=>r.arrayBuffer()).then(data=>{
   const faces=new Uint16Array(data,offset,len);offset+=len*2;
   bones.push({v,n,faces,buf:new Float32Array(count*4)})
  }
+ try{gpu=motionRenderer()}catch{gpu=null}
  if(target<0&&!drag&&!turn&&!map.classList.contains('list')&&matchMedia('(prefers-reduced-motion: no-preference)').matches)introStart=performance.now();
  update()
 }).catch(()=>{
- map.classList.add('list');document.body.classList.add('list','unavailable');toggle.hidden=true;render()
+ map.classList.add('list');document.body.classList.add('list','unavailable');toggle.hidden=true;reader.inert=false;reader.hidden=target<0;reader.style.opacity="1";map.classList.remove("moving")
 });
