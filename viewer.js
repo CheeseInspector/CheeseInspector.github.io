@@ -187,7 +187,7 @@ function glow(level,w,h,density){
 }
 function layout(width,height){
  const narrow=matchMedia('(max-width:850px),(max-aspect-ratio:1/1)').matches;
- const inset=narrow ? (height<=540?118:154) : 0;
+ const inset=narrow ? (height<=540?154:190) : 0;
  // Shift the overview and labels together, leaving room for Experience on small screens.
  const shiftRight=Math.min(64,width*(narrow ? .015 : .035));
  const axisX=shiftRight+(narrow?width*.267:Math.max(width*.382,Math.min(width*.48,Math.min(334,width*.27)+height*.195)));
