@@ -2,7 +2,8 @@
 <html lang="en">
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<title>Luka Cepuran’s website</title>
+<title>Luka Cepuran | Biomedical Engineering at the University of Waterloo</title>
+<meta name="description" content="Explore Luka Cepuran’s biomedical engineering portfolio at the University of Waterloo, including cervical disc research, surgical models and an EMG-controlled prosthetic.">
 <style>
 *{box-sizing:border-box}
 :root{--heading:#a9dadb;color-scheme:dark;background:#32324d;color:#f6f6fc;font:16px Arial,Helvetica,sans-serif}
@@ -191,14 +192,32 @@ body.focused h1 .homeOnly{display:none}
  #map.list:not(.focused){overflow-y:auto}
  #map.list:not(.focused) a{top:calc(72px + max(260px,100svh - 90px)*var(--fraction));padding:8px 0}
 }
+.tagline{font-size:clamp(14px,1.18vw,19px);line-height:1.3;margin:5px 0 10px;color:var(--heading)}
+body.focused .tagline{display:none}
+.homeLinks.profiles{margin-top:8px}
+#map.list a{top:calc(155px + max(260px,100svh - 170px)*var(--fraction))}
+@media(max-width:550px){
+ .tagline{font-size:clamp(12px,3.55vw,15px);margin-bottom:6px}
+ .homeLinks,.homeLinks.profiles{margin-top:6px;font-size:clamp(12px,3.45vw,14px)}
+ .brand{max-width:100%}
+ h1 .homeOnly span{display:inline;font-size:inherit}
+ h1{font-size:clamp(18px,4.8vw,23px)}
+}
+@media(max-width:405px){h1 .homeOnly{display:none}}
+@media(max-height:540px){
+ .tagline{margin:2px 0;font-size:13px}
+ .homeLinks.profiles{margin-top:4px}
+ #map.list:not(.focused){overflow-y:auto}
+ #map.list:not(.focused) a{top:calc(120px + max(260px,100svh - 135px)*var(--fraction))}
+}
 </style>
-<header><div class="brand"><h1>Luka Cepuran<b class="homeOnly" style="font-weight:inherit">’s <span>website</span></b></h1><div class="homeLinks"><a id="email"></a><a id="resume" href="Luka-Cepuran-Resume.pdf" type="application/pdf" target="_blank" rel="noopener">Résumé (PDF) ↗</a></div></div><button id="toggle">List view</button></header>
+<header><div class="brand"><h1>Luka Cepuran<b class="homeOnly" style="font-weight:inherit">’s <span>website</span></b></h1><p class="tagline">Biomedical Engineering · University of Waterloo</p><div class="homeLinks"><a id="email"></a><a id="resume" href="Luka-Cepuran-Resume.pdf" type="application/pdf" target="_blank" rel="noopener">Résumé (PDF) ↗</a></div><div class="homeLinks profiles"><a href="https://www.linkedin.com/in/luka-cepuran/" target="_blank" rel="noopener">LinkedIn ↗</a><a href="https://github.com/CheeseInspector" target="_blank" rel="noopener">GitHub ↗</a></div></div><button id="toggle">List view</button></header>
 <button id="back" hidden>Back</button>
 <main id="map" aria-label="Luka Cepuran sections"></main>
 <button id="reset" hidden>Reset view</button>
 <section id="reader" hidden tabindex="0" aria-label="Section details"></section>
 
-<script src="portfolio.js?v=25"></script>
+<script src="portfolio.js?v=26"></script>
 <script>
 const names=['About','Experience','Skills','Projects','Awards'],map=document.querySelector('#map'),back=document.querySelector('#back'),toggle=document.querySelector('#toggle');
 const email=document.querySelector('#email');
@@ -250,8 +269,7 @@ function prepareReader(i){
   const photo=(key,alt)=>'<a href="images/'+key+'.webp" target="_blank" rel="noopener"><img loading="lazy" src="images/'+key+'.webp" alt="'+alt+'"></a>';
   const heading=(title,year,category='Engineering &amp; Research')=>'<span>'+title+'<span class="projectCategory">'+category+' · <time datetime="'+year+'">'+year+'</time></span></span>';
   const feature=(entry,media,category)=>disclosure(heading(entry.title,entry.year,category),
-   '<div class="project withPhotos"><div>'+(entry.intro?paragraph(entry.intro):'')+
-   '<ul class="duties">'+entry.bullets.map(b=>'<li>'+b+'</li>').join('')+'</ul></div><div class="projectMedia">'+media+'</div></div>');
+   '<div class="project withPhotos"><div>'+paragraph(entry.description)+'</div><div class="projectMedia">'+media+'</div></div>');
   const research=feature(p.discStudy,
    '<div class="studyRow"><div class="specimens">'+photo('fixture','Titanium disc replacement in the compression fixture')+photo('mesh','Finite element mesh of the disc and compression fixture')+'</div>'+
    photo('award','Receiving the Best Oral Presentation Award at the 2026 MMEGA Symposium')+'</div>'+
@@ -270,7 +288,7 @@ function prepareReader(i){
  }
  const prev=(i+4)%5,next=(i+1)%5;
  reader.innerHTML='<article><h2 class="sectionTitle"><canvas class="boneIcon" aria-hidden="true"></canvas>'+title+'</h2>'+content+'<nav><button data-section="'+prev+'">‹ '+names[prev]+'</button><button data-section="'+next+'">'+names[next]+' ›</button></nav></article>';
- reader.querySelectorAll('button').forEach(b=>b.onclick=()=>{location.hash=names[b.dataset.section].toLowerCase()});
+ reader.querySelectorAll('button').forEach(b=>b.onclick=()=>{navigate('#'+names[b.dataset.section].toLowerCase(),false)});
  reader.querySelectorAll('details').forEach(d=>d.ontoggle=()=>{if(!d.open)d.querySelector('video')?.pause()});
  reader.scrollTop=0;
 }
@@ -280,14 +298,30 @@ function render(){
  prepareReader(i);
  back.hidden=i<0;
  if(i>=0&&document.body.classList.contains('unavailable'))reader.hidden=false;
- document.title=i<0?'Luka Cepuran’s website':names[i]+' — Luka Cepuran';
+ document.title=i<0?'Luka Cepuran | Biomedical Engineering at the University of Waterloo':names[i]+' — Luka Cepuran';
  if(i>=0&&document.activeElement.matches('a:focus-visible'))back.focus({preventScroll:true});
 }
 toggle.onclick=()=>{
  const list=map.classList.toggle('list');document.body.classList.toggle('list',list);
  toggle.textContent=list?'Spine view':'List view'
 };
-back.onclick=()=>{location.hash=''};
+// Keep one history entry for the open reader, even when switching sections.
+function navigate(hash,opening){
+ const oldURL=location.href;
+ if(opening)history.pushState({fromPortfolio:true},'',hash);
+ else history.replaceState(hash?history.state:null,'',hash||location.pathname+location.search);
+ window.dispatchEvent(new HashChangeEvent('hashchange',{oldURL,newURL:location.href}));
+}
+map.addEventListener('click',e=>{
+ const link=e.target.closest('a');
+ if(!link||e.defaultPrevented||e.button||e.metaKey||e.ctrlKey||e.shiftKey||e.altKey)return;
+ e.preventDefault();
+ navigate(link.hash,true);
+});
+back.onclick=()=>{
+ if(history.state?.fromPortfolio)history.back();
+ else navigate('',false);
+};
 window.addEventListener('hashchange',render);render()
 </script>
-<script src="viewer.js?v=25"></script></html>
+<script src="viewer.js?v=26"></script></html>

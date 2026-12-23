@@ -7,28 +7,17 @@ const portfolio = {
   ["linkedin.com/in/luka-cepuran/","https://www.linkedin.com/in/luka-cepuran/"]
  ],
  about: "About Me",
- bio: "I am a third-year biomedical engineering undergraduate student at the University of Waterloo, graduating in 2028. I have professional experience in biomedical design, research, automation, additive manufacturing, and rapid prototyping. I am especially fascinated by work surrounding medical devices, surgical implants, and biotech. I am an active member of the Engineering Society at UWaterloo, serving on the board of directors and acting as the Commissioner of Athletics for several terms. Outside of academics, I enjoy staying active through sports, watching hockey, and completing/creating crosswords.",
+ bio: "I am a biomedical engineering undergraduate student at the University of Waterloo, graduating in 2028. I have professional experience in biomedical design, research, automation, additive manufacturing, and rapid prototyping. I am especially fascinated by work surrounding medical devices, surgical implants, and biotech. I am an active member of the Engineering Society at UWaterloo, serving on the board of directors and acting as the Commissioner of Athletics for several terms. Outside of academics, I enjoy staying active through sports, watching hockey, and completing/creating crosswords.",
  projectHeading: "Projects",
  discStudy: {
   "year": 2026,
   "title": "Finite Element Modeling of a Cervical Disc Replacement",
-  "bullets": [
-    "Developed a finite element model of an additively manufactured, compliant titanium cervical disc replacement using nTop and Abaqus.",
-    "Investigated how mesh type, element type, and simulation conditions affected model accuracy by comparing simulation results with benchtop measurements.",
-    "Validated the model under pure compression.",
-    "Evaluated how adding a polymer to the existing titanium implant using volumetric additive manufacturing affected its mechanical behaviour.",
-    "Presented my methods and findings at the 2026 MMEGA Symposium and won the Best Oral Presentation Award."
-  ]
+  "description": "I used nTop and Abaqus to develop a finite element model of an additively manufactured, compliant titanium cervical disc replacement. I compared simulation results with benchtop measurements to investigate how mesh type, element type, and simulation conditions affected accuracy. I validated the model under pure compression and evaluated how adding a polymer to the titanium implant through volumetric additive manufacturing affected its mechanical behaviour. I presented my methods and findings at the 2026 MMEGA Symposium and won the Best Oral Presentation Award."
 },
  golfEvent: {
   "year": 2026,
   "title": "Inaugural Engineering Society Charity Golf Tournament",
-  "intro": "This tournament was a passion project of mine. I spent countless hours reaching out to sponsors, selling raffle and tournament tickets in person, and coordinating logistics. A big thank you to Vincent Forte-Perri for his support. I hope to make the tournament even bigger and better next year!",
-  "bullets": [
-    "Founded and organized the Engineering Society’s first charity golf tournament as Athletics Commissioner, with help from Athletics Director Vincent Forte-Perri.",
-    "Reached out to corporate sponsors, booked the golf course, and coordinated with The Food Bank of Waterloo Region.",
-    "Secured over $500 in corporate prize sponsorships and raised just under $1,000 for the Food Bank."
-  ]
+  "description": "As Athletics Commissioner, I founded and organized the Engineering Society’s first charity golf tournament. This was a passion project of mine, and I spent countless hours reaching out to sponsors, booking the course, selling raffle and tournament tickets in person, and coordinating with The Food Bank of Waterloo Region. We secured over $500 in corporate prize sponsorships and raised just under $1,000 for the Food Bank. A big thank you to Athletics Director Vincent Forte-Perri for helping me bring the tournament to life. I hope to make it even bigger and better next year!"
 },
  projects: [
   [2025,"Spinal Disc Surgical Implants","Biomedical Engineering s.r.o.","I designed over ten novel artificial intervertebral disc replacements using a combination of Autodesk and Materialise programs. These designs featured a variety of different mechanisms to restore motion to the affected region, taking into account MDR regulation and biomechanics. I manufactured prototypes with titanium components using a DMLS printer and plastics through FDM printers. Based on the results of the feedback from these prototypes, I created models of final designs for the continuation of this work in the future. To close the project, I drafted a patent application for the design, which is currently pending."],

@@ -5,13 +5,13 @@ const highRes=document.createElement("canvas");
 const ctx=stage.getContext('2d'),bones=[],start=2.69;
 
 // World-up orbit. Horizontal drag turns the column, vertical drag tilts it.
-let R,turn=0,pitch=.198;
+let R,turn=0,pitch=.198,introStart=null;
 function orbit(dx,dy){
  turn=Math.atan2(Math.sin(turn+dx),Math.cos(turn+dx));
  pitch=Math.max(-.47,Math.min(.47,pitch+dy));
  const a=start-turn,c=Math.cos(a),s=Math.sin(a),u=Math.cos(pitch),v=Math.sin(pitch);
  R=[c,0,-s,-s*v,u,-c*v,s*u,v,c*u];
- reset.hidden=Math.abs(turn)<.001&&Math.abs(pitch-.198)<.001;
+ reset.hidden=introStart!==null||Math.abs(turn)<.001&&Math.abs(pitch-.198)<.001;
 }
 orbit(0,0);
 reset.onclick=()=>{if(motion||target>=0)return;turn=0;pitch=.198;orbit(0,0);update()};
@@ -55,9 +55,10 @@ function superior(i){
 }
 if(target>=0)R=superior(target);
 function focusRegion(){
+ introStart=null;
  const next=selected();
  if(next===target)return;
- if(target<0&&next>=0)overview=R;
+ if(target<0&&next>=0){overview=R;orbit(0,0)}
  drag=null;
  stage.style.cursor='';
  target=next;
@@ -91,14 +92,21 @@ function glow(level,w,h,density){
  mask.putImageData(silhouette,0,0);
  ctx.save();
  ctx.globalCompositeOperation='destination-over';
- ctx.shadowColor='rgba(187,177,255,.65)';
- ctx.shadowBlur=15*density;
+ ctx.shadowColor='rgba(187,177,255,.42)';
+ ctx.shadowBlur=13*density;
  ctx.shadowOffsetX=w;
  ctx.drawImage(halo,-w,0,w,h);
  ctx.restore();
 }
 function draw(now){
  frame=0;if(!stage.clientWidth){if(target<0){progress=0;motion=null;R=overview;map.classList.remove('moving')}return}if(!bones.length)return;
+ if(introStart!==null){
+  const t=Math.min(1,Math.max(0,(now-introStart)/1150));
+  turn=-.34*(1-t*t*(3-2*t));
+  if(t===1)introStart=null;
+  else update();
+  orbit(0,0);
+ }
  if(motion){
   const t=Math.max(0,Math.min(1,(now-motion.time)/motion.duration));
   progress=motion.from+(motion.end-motion.from)*t*t*(3-2*t);
@@ -111,7 +119,8 @@ function draw(now){
  reader.hidden=target<0;
  const width=map.clientWidth,height=map.clientHeight;
  const narrow=matchMedia('(max-width:850px),(max-aspect-ratio:1/1)').matches;
- const inset=narrow||height<640||width*.382-height*.19<338?Math.max(0,Math.min(88,116-height*.054)):0;
+ const inset=narrow||height<640||width*.382-height*.19<Math.max(376,width*.28)
+  ? (height<=540?118:154) : 0;
  const midY=(height+inset)/2;
  const fullCSS=Math.min(width*(narrow ? .495 : .48)/92,(height-inset)/(narrow?222:211));
  // Match the animation endpoint to the inline icon, even for wrapped titles.
@@ -136,7 +145,7 @@ function draw(now){
  const halfHeight=Math.min(height/2,Math.ceil(unit*(isolated?51:108)+pad));
  const left=Math.floor(cx+(isolated?dx:0)-halfWidth),top=Math.floor(cy-(isolated?dy:0)-halfHeight);
  const cw=Math.ceil(2*halfWidth),ch=Math.ceil(2*halfHeight);
- const moving=motion||drag?.moved;
+ const moving=motion||drag?.moved||introStart!==null;
  const scale=moving?Math.min(1.55,Math.sqrt(1150000/(cw*ch))):Math.min(3.2,Math.sqrt(5300000/(cw*ch)));
  W=Math.round(cw*scale);H=Math.round(ch*scale);
  if(!W||!H)return;
@@ -222,6 +231,7 @@ function highlight(i){if(i===hover)return;hover=i;links.forEach((a,j)=>a.classLi
 
 stage.onpointerdown=e=>{
  if(target>=0||motion||drag||![0,1].includes(e.button))return;
+ introStart=null;orbit(0,0);
  e.preventDefault();stage.setPointerCapture(e.pointerId);
  drag={pointer:e.pointerId,x:e.clientX,y:e.clientY,id:target<0&&!motion?hit(e):-1,moved:false};
 };
@@ -254,9 +264,9 @@ window.addEventListener('keydown',e=>{
  if(e.key==='Escape'&&target>=0)back.click();
  if(target>=0||motion||map.classList.contains('list')||e.altKey||e.ctrlKey||e.metaKey)return;
  const delta={ArrowLeft:[-.15,0],ArrowRight:[.15,0],ArrowUp:[0,-.15],ArrowDown:[0,.15]}[e.key];
- if(delta){e.preventDefault();orbit(...delta);update()}
+ if(delta){introStart=null;e.preventDefault();orbit(...delta);update()}
 });
-window.addEventListener('hashchange',focusRegion);new ResizeObserver(update).observe(map);toggle.addEventListener("click",update);
+window.addEventListener('hashchange',focusRegion);new ResizeObserver(update).observe(map);toggle.addEventListener("click",()=>{if(introStart!==null){introStart=null;turn=0;orbit(0,0)}update()});
 fetch('bones.bin').then(r=>r.arrayBuffer()).then(data=>{
  let offset=0;
  for(let i=0;i<5;i++){
@@ -266,6 +276,7 @@ fetch('bones.bin').then(r=>r.arrayBuffer()).then(data=>{
   const faces=new Uint16Array(data,offset,len);offset+=len*2;
   bones.push({v,n,faces,buf:new Float32Array(count*4)})
  }
+ if(target<0&&!drag&&!turn&&!map.classList.contains('list')&&matchMedia('(prefers-reduced-motion: no-preference)').matches)introStart=performance.now();
  update()
 }).catch(()=>{
  map.classList.add('list');document.body.classList.add('list','unavailable');toggle.hidden=true;render()
