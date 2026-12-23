@@ -7,7 +7,7 @@ const portfolio = {
   ["linkedin.com/in/luka-cepuran/","https://www.linkedin.com/in/luka-cepuran/"]
  ],
  about: "About Me",
- bio: "I am a biomedical engineering undergraduate student at the University of Waterloo, graduating in 2028. I have professional experience in biomedical design, research, automation, additive manufacturing, and rapid prototyping. I am especially fascinated by work surrounding medical devices, surgical implants, and biotech. I am an active member of the Engineering Society at UWaterloo, serving on the board of directors and acting as the Commissioner of Athletics for several terms. Outside of academics, I enjoy staying active through sports, watching hockey, and completing/creating crosswords.",
+ bio: "I am a biomedical engineering undergraduate student at the University of Waterloo, graduating in 2028. I am starting my MASc in mechanical engineering through Waterloo's accelerated masters program, with an expected graduation in 2029. I have professional experience in biomedical design, research, automation, additive manufacturing, and rapid prototyping. I am especially fascinated by work surrounding medical devices, surgical implants, and biotech. I am an active member of the Engineering Society at UWaterloo, serving on the board of directors and acting as the Commissioner of Athletics for several terms. Outside of academics, I enjoy staying active through sports, watching hockey, and completing/creating crosswords.",
  projectHeading: "Projects",
  discStudy: {
   "year": 2026,
