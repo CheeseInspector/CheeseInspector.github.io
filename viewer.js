@@ -72,7 +72,7 @@ function motionRenderer(){
    gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER,faces);
    gl.uniformMatrix3fv(rot,false,[m[0],m[3],m[6],m[1],m[4],m[7],m[2],m[5],m[8]]);
    gl.uniform4f(level,c,s,x,y);
-   gl.uniform4f(projection,2*px/W-1,1-2*py/H,2*k/W,2*k/H);
+   gl.uniform4f(projection,2*px/surface.width-1,1-2*py/surface.height,2*k/surface.width,2*k/surface.height);
    gl.uniform1f(lift,z);gl.uniform2f(style,a,lit?1:0);
    gl.drawElements(gl.TRIANGLES,bones[i].faces.length,gl.UNSIGNED_SHORT,0);
   },
@@ -144,6 +144,7 @@ function focusRegion(){
  introStart=null;
  const next=selected();
  if(next===target)return;
+ stopFlight();
  if(target<0&&next>=0){overview=R;orbit(0,0)}
  drag=null;
  stage.style.cursor='';
@@ -151,11 +152,11 @@ function focusRegion(){
  if(next>=0)roi=next;
  highlight(-1);
  const end=next<0?0:1;
- if(matchMedia('(prefers-reduced-motion: reduce)').matches||map.classList.contains('list')||progress===end){
+ if(!stage.animate||matchMedia('(prefers-reduced-motion: reduce)').matches||map.classList.contains('list')||progress===end){
   progress=end;motion=null;R=end===0?overview:superior(target);
- }else motion={arc:returnArc(R,end===0?overview:superior(target)),from:progress,end,time:performance.now(),duration:680*Math.abs(progress-end)};
- stage.style.visibility='';
- reader.hidden=target<0||!motion;
+ }else motion={arc:returnArc(R,end===0?overview:superior(target)),from:progress,end,duration:Math.max(80,570*Math.abs(progress-end))};
+ stage.style.visibility=target>=0&&!motion?'hidden':'';
+ reader.hidden=target<0;
  reader.inert=!!motion;
  reader.style.opacity=target<0?"0":String(progress);
  map.classList.toggle('moving',!!motion);
@@ -184,26 +185,7 @@ function glow(level,w,h,density){
  ctx.drawImage(halo,-w,0,w,h);
  ctx.restore();
 }
-function draw(now){
- frame=0;if(!stage.clientWidth){if(target<0){progress=0;motion=null;R=overview;map.classList.remove('moving')}return}if(!bones.length)return;
- if(introStart!==null){
-  const t=Math.min(1,Math.max(0,(now-introStart)/1150));
-  turn=-.34*(1-t*t*(3-2*t));
-  if(t===1)introStart=null;
-  else update();
-  orbit(0,0);
- }
- if(motion){
-  const t=Math.max(0,Math.min(1,(now-motion.time)/motion.duration));
-  progress=motion.from+(motion.end-motion.from)*t*t*(3-2*t);
-  if(motion.arc)R=motion.arc(t*t*(3-2*t));
-  if(t<1)update();else{progress=motion.end;R=target<0?overview:superior(target);motion=null;map.classList.remove('moving')}
- }
- // The reader and vertebra use the same eased clock in both directions.
- reader.style.opacity=target<0?"0":String(progress);
- reader.inert=!!motion;
- reader.hidden=target<0;
- const width=map.clientWidth,height=map.clientHeight;
+function layout(width,height){
  const narrow=matchMedia('(max-width:850px),(max-aspect-ratio:1/1)').matches;
  const inset=narrow ? (height<=540?118:154) : 0;
  // Shift the overview and labels together, leaving room for Experience on small screens.
@@ -211,29 +193,137 @@ function draw(now){
  const axisX=shiftRight+(narrow?width*.267:Math.max(width*.382,Math.min(width*.48,Math.min(334,width*.27)+height*.195)));
  const midY=(height+inset)/2;
  const fullCSS=Math.min(width*(narrow ? .495 : .48)/92,(height-inset)/(narrow?222:211));
- // Match the animation endpoint to the inline icon, even for wrapped titles.
- const icon=reader.querySelector('.boneIcon');
- const box=icon?.getBoundingClientRect();
- const detailCSS=(box?.width||60)/92;
- // Fade neighbouring levels in place. Move the selected bone along a straight
- // path from its projected centre to the title, rotating about its own centre.
- const travel=progress*progress*(2-progress);
- const unit=fullCSS+(detailCSS-fullCSS)*travel;
- const cx=axisX*(1-travel)+(box?box.left+box.width/2:0)*travel;
- const cy=midY*(1-travel)+(box?box.top+reader.scrollTop+box.height/2:0)*travel;
- // Render a high-resolution crop around the bones, not the surrounding empty page.
- // Keep the gentle lumbar curve while bringing L5 closer to L4.
- const shift=i=>[ -2.2, 2.45, 4, 2.45, .85 ][i];
- const dx=fullCSS*(1-travel)*(overview[0]*shift(roi)+overview[1]*(2-roi)*37);
- const dy=fullCSS*(1-travel)*(overview[3]*shift(roi)+overview[4]*(2-roi)*37);
- const isolated=progress>=1/6;
+ return {axisX,midY,fullCSS,narrow,inset};
+}
+function raster(i,m,ox,oy,originX,originY,zoom,active,W,H,pix,depth,ids,key){
+  const {v,n,faces,buf}=bones[i],angle=(i-2)*.094,ca=Math.cos(angle),sa=Math.sin(angle);
+  const [xx,xy,xz,yx,yy,yz,zx,zy,zz]=m;
+  for(let j=0;j<v.length/3;j++){
+   let a=v[3*j]/500,b=v[3*j+1]/500,z=v[3*j+2]/500;
+   let x=a*ca-b*sa+ox,y=a*sa+b*ca+oy;
+   const o=j*4;
+   buf[o]=originX+zoom*(x*xx+y*xy+z*xz);
+   buf[o+1]=originY-zoom*(x*yx+y*yy+z*yz);
+   buf[o+2]=x*zx+y*zy+z*zz;
+   a=n[o]/127;b=n[o+1]/127;z=n[o+2]/127;
+   x=a*ca-b*sa;y=a*sa+b*ca;
+   const nx=x*xx+y*xy+z*xz,ny=x*yx+y*yy+z*yz,nz=x*zx+y*zy+z*zz;
+   let light=.5*(-.34*nx+.78*ny+.52*nz)+.5;
+   buf[o+3]=Math.min(1,(.27+.65*light*light+.16*Math.max(0,nz)+.13*(1-nz)*(1-nz)+.08*nx)*Math.max(.16,n[o+3]/127));
+  }
+  for(let k=0;k<faces.length;k+=3){
+   const a=faces[k]*4,b=faces[k+1]*4,c=faces[k+2]*4,x=buf[a],y=buf[a+1],u=buf[b]-x,vv=buf[b+1]-y,r=buf[c]-x,s=buf[c+1]-y,det=u*s-vv*r;
+   if(det<.0001)continue;
+   const x0=Math.max(0,Math.ceil(x+Math.min(0,u,r))),x1=Math.min(W-1,Math.floor(x+Math.max(0,u,r))),y0=Math.max(0,Math.ceil(y+Math.min(0,vv,s))),y1=Math.min(H-1,Math.floor(y+Math.max(0,vv,s)));
+   for(let py=y0;py<=y1;py++)for(let px=x0;px<=x1;px++){
+    let h=((px-x)*s-(py-y)*r)/det,l=((py-y)*u-(px-x)*vv)/det,m=1-h-l;
+    if(h<-.00001||l<-.00001||m<-.00001)continue;
+    let p=py*W+px,t=buf[a+2]*m+buf[b+2]*h+buf[c+2]*l;
+    if(t<=depth[p])continue;
+    depth[p]=t;ids[p]=i;
+    let f=buf[a+3]*m+buf[b+3]*h+buf[c+3]*l;
+    if(key)shades[p]=Math.round(f*255);
+    paint(pix,p,f,active,1);
+   }
+  }
+}
+// Reuse one small render target throughout the flight. Movement and scale
+// are composited independently of the mesh so they stay smooth on slow frames.
+const flightCanvas=document.createElement('canvas');
+const flightCtx=flightCanvas.getContext('2d');
+const side=320;
+flightCanvas.width=flightCanvas.height=side;
+const tile=flightCtx.createImageData(side,side);
+const tileDepth=new Float32Array(side*side),tileIds=new Int8Array(side*side);
+const shift=i=>[ -2.2, 2.45, 4, 2.45, .85 ][i];
+function paintTile(i,rotation){
+ tileDepth.fill(-1000);tile.data.fill(0);
+ raster(i,rotation,0,0,side/2,side/2,side/104,false,side,side,tile.data,tileDepth,tileIds,false);
+ flightCtx.putImageData(tile,0,0);
+}
+function stopFlight(){
+ if(!motion)return;
+ motion.animations?.forEach(a=>a.cancel());
+ motion.surface?.remove();
+ motion=null;
+}
+function startFlight(now,width,height){
+ const m=motion;
+ const {axisX,midY,fullCSS}=layout(width,height);
+ const box=reader.querySelector('.boneIcon').getBoundingClientRect();
+ const x=axisX+fullCSS*(overview[0]*shift(roi)+overview[1]*(2-roi)*37);
+ const y=midY-fullCSS*(overview[3]*shift(roi)+overview[4]*(2-roi)*37);
+ const destX=box.left+box.width/2,destY=box.top+reader.scrollTop+box.height/2;
+ const transform=p=>{
+  const k=((1-p)*fullCSS+p*box.width/92)*104/side;
+  return 'translate3d('+((1-p)*x+p*destX-side/2)+'px,'+((1-p)*y+p*destY-side/2)+'px,0) scale('+k+')';
+ };
+ const canvas=m.surface=gpu?.surface||flightCanvas;
+ canvas.setAttribute('aria-hidden','true');
+ canvas.style.cssText='position:absolute;inset:0 auto auto 0;width:'+side+'px;height:'+side+'px;pointer-events:none;will-change:transform';
+ map.append(canvas);
+ const timing={duration:m.duration,easing:'cubic-bezier(.333,0,.667,1)',fill:'both'};
+ m.animations=[canvas.animate([{transform:transform(m.from)},{transform:transform(m.end)}],timing)];
+ if(m.end)m.animations.push(reader.animate([{opacity:m.from},{opacity:1}],timing));
+ if(stage.width>0){
+  const fade=Math.min(110,m.duration);
+  m.animations.push(stage.animate([{opacity:Math.max(0,1-m.from*6)},{opacity:m.end?0:1}],
+    {duration:fade,delay:m.end?0:m.duration-fade,fill:'both'}));
+ }
+ m.time=now;
+}
+function fly(now){
+ if(!motion.surface)startFlight(now,map.clientWidth,map.clientHeight);
+ const m=motion;
+ const t=Math.min(1,Math.max(0,(now-m.time)/m.duration));
+ const ease=t*t*(3-2*t);
+ progress=m.from+(m.end-m.from)*ease;
+ R=m.arc(ease);
+ if(t<1){
+  if(gpu&&m.surface===gpu.surface&&gpu.begin(side,side)){
+   const angle=(roi-2)*.094;
+   gpu.bone(roi,R,Math.cos(angle),Math.sin(angle),0,0,side/2,side/2,side/104,0,1,false);
+  }else if(m.surface===flightCanvas)paintTile(roi,R);
+  else {stopFlight();progress=target<0?0:1;R=target<0?overview:superior(target);return false}
+  update();return true;
+ }
+ stopFlight();return false;
+}
+function draw(now){
+ frame=0;if(!stage.clientWidth){if(target<0){progress=0;stopFlight();R=overview;map.classList.remove('moving')}return}if(!bones.length)return;
+ if(introStart!==null){
+  const t=Math.min(1,Math.max(0,(now-introStart)/1150));
+  turn=-.34*(1-t*t*(3-2*t));
+  if(t===1)introStart=null;
+  else update();
+  orbit(0,0);
+ }
+ if(motion&&fly(now))return;
+ map.classList.remove('moving');
+ reader.style.opacity=target<0?'0':'1';
+ reader.inert=false;
+ reader.hidden=target<0;
+ if(target>=0){
+  const icon=reader.querySelector('.boneIcon');
+  if(icon){
+   paintTile(target,superior(target));
+   const size=Math.round(side*92/104);
+   icon.width=icon.height=size;
+   icon.getContext('2d').drawImage(flightCanvas,(side-size)/2,(side-size)/2,size,size,0,0,size,size);
+  }
+  stage.style.visibility='hidden';
+  return;
+ }
+ const width=map.clientWidth,height=map.clientHeight;
+ const {axisX,midY,fullCSS,narrow,inset}=layout(width,height);
+ const cx=axisX,cy=midY,unit=fullCSS;
  const lit=hover>=0&&target<0&&!motion&&!map.classList.contains("list");
- const pad=progress?5:24;
+ const pad=24;
  const halfWidth=Math.min(width/2,Math.ceil(unit*51+pad));
- const halfHeight=Math.min(height/2,Math.ceil(unit*(isolated?51:108)+pad));
- const left=Math.floor(cx+(isolated?dx:0)-halfWidth),top=Math.floor(cy-(isolated?dy:0)-halfHeight);
+ const halfHeight=Math.min(height/2,Math.ceil(unit*108+pad));
+ const left=Math.floor(cx-halfWidth),top=Math.floor(cy-halfHeight);
  const cw=Math.ceil(2*halfWidth),ch=Math.ceil(2*halfHeight);
- const moving=!!(motion||drag?.moved||introStart!==null);
+ const moving=!!(drag?.moved||introStart!==null);
  const budget=moving?(gpu?1150000:480000):5300000;
  const scale=Math.min(moving?(gpu?1.55:1.15):3.2,Math.sqrt(budget/(cw*ch)));
  W=Math.round(cw*scale);H=Math.round(ch*scale);
@@ -267,52 +357,14 @@ function draw(now){
  lastHover=hover;
 
  const full=fullCSS*scale;
- const centerX=(cx-left)*scale,centerY=(cy-top)*scale;
+ 
 
- // Frame the selected level and let the rest of the column recede.
+
  if(!reuse)for(let i=0;i<5;i++){
-  const selectedLevel=i===roi&&progress>0;
-  const alpha=selectedLevel?1:Math.max(0,1-progress*6);
-  if(!alpha)continue;
-  const {v,n,faces,buf}=bones[i],angle=(i-2)*.094,ca=Math.cos(angle),sa=Math.sin(angle);
-  const active=hover===i&&target<0&&!motion;
-  const [xx,xy,xz,yx,yy,yz,zx,zy,zz]=progress&&!selectedLevel?overview:R;
-  const zoom=selectedLevel?unit*scale:full;
-  const ox=selectedLevel?0:shift(i),oy=selectedLevel?0:(2-i)*37;
-  const originX=selectedLevel?centerX+dx*scale:(axisX-left)*scale;
-  const originY=selectedLevel?centerY-dy*scale:(midY-top)*scale;
-  if(accelerated){
-   gpu.bone(i,progress&&!selectedLevel?overview:R,ca,sa,ox,oy,originX,originY,zoom,selectedLevel?progress*340:0,alpha,active);
-   continue;
-  }
-  for(let j=0;j<v.length/3;j++){
-   let a=v[3*j]/500,b=v[3*j+1]/500,z=v[3*j+2]/500;
-   let x=a*ca-b*sa+ox,y=a*sa+b*ca+oy;
-   const o=j*4;
-   buf[o]=originX+zoom*(x*xx+y*xy+z*xz);
-   buf[o+1]=originY-zoom*(x*yx+y*yy+z*yz);
-   buf[o+2]=x*zx+y*zy+z*zz+(i===roi&&progress>0?progress*340:0);
-   a=n[o]/127;b=n[o+1]/127;z=n[o+2]/127;
-   x=a*ca-b*sa;y=a*sa+b*ca;
-   const nx=x*xx+y*xy+z*xz,ny=x*yx+y*yy+z*yz,nz=x*zx+y*zy+z*zz;
-   let light=.5*(-.34*nx+.78*ny+.52*nz)+.5;
-   buf[o+3]=Math.min(1,(.27+.65*light*light+.16*Math.max(0,nz)+.13*(1-nz)*(1-nz)+.08*nx)*Math.max(.16,n[o+3]/127));
-  }
-  for(let k=0;k<faces.length;k+=3){
-   const a=faces[k]*4,b=faces[k+1]*4,c=faces[k+2]*4,x=buf[a],y=buf[a+1],u=buf[b]-x,vv=buf[b+1]-y,r=buf[c]-x,s=buf[c+1]-y,det=u*s-vv*r;
-   if(det<.0001)continue;
-   const x0=Math.max(0,Math.ceil(x+Math.min(0,u,r))),x1=Math.min(W-1,Math.floor(x+Math.max(0,u,r))),y0=Math.max(0,Math.ceil(y+Math.min(0,vv,s))),y1=Math.min(H-1,Math.floor(y+Math.max(0,vv,s)));
-   for(let py=y0;py<=y1;py++)for(let px=x0;px<=x1;px++){
-    let h=((px-x)*s-(py-y)*r)/det,l=((py-y)*u-(px-x)*vv)/det,m=1-h-l;
-    if(h<-.00001||l<-.00001||m<-.00001)continue;
-    let p=py*W+px,t=buf[a+2]*m+buf[b+2]*h+buf[c+2]*l;
-    if(t<=depth[p])continue;
-    depth[p]=t;ids[p]=i;
-    let f=buf[a+3]*m+buf[b+3]*h+buf[c+3]*l;
-    if(key)shades[p]=Math.round(f*255);
-    paint(pix,p,f,active,alpha);
-   }
-  }
+  const a=(i-2)*.094,ox=shift(i),oy=(2-i)*37;
+  const x=(axisX-left)*scale,y=(midY-top)*scale;
+  if(accelerated)gpu.bone(i,R,Math.cos(a),Math.sin(a),ox,oy,x,y,full,0,1,hover===i);
+  else raster(i,R,ox,oy,x,y,full,hover===i,W,H,pix,depth,ids,key);
  }
  if(accelerated){
   ctx.clearRect(0,0,outW,outH);
@@ -327,15 +379,6 @@ function draw(now){
  }
  if(lit&&!accelerated)glow(hover,outW,outH,density);
  if(!progress&&!map.classList.contains('list')&&!reuse)placeLabels(height-inset,fullCSS,cx,narrow,midY);
- // Transfer the selected top view to the heading so it scrolls with the text.
- if(target>=0&&!motion&&icon){
-  const size=Math.round(92*unit*scale);
-  icon.width=icon.height=size;
-  icon.getContext('2d').drawImage(highRes,centerX-size/2,centerY-size/2,size,size,0,0,size,size);
-  stage.style.visibility='hidden';
-  if(reader.hidden){reader.hidden=false;reader.scrollTop=0}
- }
-
 }
 function hit(e){
  if(!hitReady)return -1;
