@@ -3,7 +3,13 @@
 const fs=require('node:fs');
 const {paths,pageTitle,descriptions,article}=require('./navigation.js');
 const portfolio=require('./portfolio.js');
-const home=fs.readFileSync('index.html','utf8');
+// Give each asset a stable version that changes only when its contents do.
+const {createHash}=require('node:crypto');
+const home=fs.readFileSync('index.html','utf8').replace(
+ /\/(portfolio\.js|navigation\.js|viewer\.js|portfolio\.css|Luka-Cepuran-Resume\.pdf)(?:\?v=[a-f0-9]+)?(?=")/g,
+ (_,file)=>'/'+file+'?v='+createHash('sha256').update(fs.readFileSync(file)).digest('hex').slice(0,12)
+);
+fs.writeFileSync('index.html',home);
 const base='https://lukacepuran.ca';
 paths.forEach((path,i)=>{
  const html=home.replace('<title>'+pageTitle(-1)+'</title>','<title>'+pageTitle(i)+'</title>')

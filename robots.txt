@@ -1,0 +1,3 @@
+User-agent: *
+Allow: /
+Sitemap: https://lukacepuran.ca/sitemap.xml

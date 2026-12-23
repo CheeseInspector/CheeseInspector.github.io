@@ -79,7 +79,7 @@ function motionRenderer(){
   surface
  };
 }
-let gpu=null,hitReady=false,cacheKey='',img,depth,shades,lastHover=-1;
+let gpu=null,hitReady=false,cacheKey='',img,depth,lastHover=-1;
 // Reuse final lighting for a new hover colour without projecting the mesh again.
 function paint(pix,p,f,active,alpha){
  const grain=((Math.imul(p^(p>>>7),1597334677)>>>24)-128)*.028;
@@ -148,13 +148,14 @@ function focusRegion(){
  if(target<0&&next>=0){overview=R;orbit(0,0)}
  drag=null;
  stage.style.cursor='';
+ const enlarged=next>=0&&hover===next;
  target=next;
  if(next>=0)roi=next;
  highlight(-1);
  const end=next<0?0:1;
  if(!stage.animate||matchMedia('(prefers-reduced-motion: reduce)').matches||map.classList.contains('list')||progress===end){
   progress=end;motion=null;R=end===0?overview:superior(target);
- }else motion={arc:returnArc(R,end===0?overview:superior(target)),from:progress,end,duration:Math.max(80,570*Math.abs(progress-end))};
+ }else motion={enlarged,arc:returnArc(R,end===0?overview:superior(target)),from:progress,end,duration:Math.max(80,570*Math.abs(progress-end))};
  stage.style.visibility=target>=0&&!motion?'hidden':'';
  reader.hidden=target<0;
  reader.inert=!!motion;
@@ -163,26 +164,29 @@ function focusRegion(){
  update();
 }
 function update(){if(!frame)frame=requestAnimationFrame(draw)}
-// Sample only the visible pixels of the highlighted level. Draw behind
-// the rendered spine so the halo never tints adjacent bones or hit targets.
-const halo=document.createElement('canvas');
-function glow(level,w,h,density){
- const mw=Math.ceil(w/2),mh=Math.ceil(h/2);
- if(halo.width!==mw||halo.height!==mh){halo.width=mw;halo.height=mh}
- const mask=halo.getContext('2d'),silhouette=mask.createImageData(mw,mh);
- for(let y=0;y<mh;y++){
-  const row=Math.floor((y+.5)*H/mh)*W;
-  for(let x=0;x<mw;x++){
-   if(ids[row+Math.floor((x+.5)*W/mw)]===level)silhouette.data[4*(y*mw+x)+3]=255;
-  }
+// Keep hit testing tied to the resting pose. Zoom only the active mesh
+// around its own centre so adjacent levels keep their position and scale.
+const hoverScale=1.10;
+const detail=document.createElement('canvas'),detailCtx=detail.getContext('2d');
+let detailImage,detailDepth,detailIds,hoverBox;
+function drawHighlight(i,unit,cx,cy,density){
+ const originX=cx+unit*(R[0]*shift(i)+R[1]*(2-i)*37);
+ const originY=cy-unit*(R[3]*shift(i)+R[4]*(2-i)*37);
+ const size=104*unit*hoverScale;
+ const n=Math.max(1,Math.min(960,Math.ceil(size*2.25)));
+ if(detail.width!==n||!detailImage){
+  detail.width=detail.height=n;
+  detailImage=detailCtx.createImageData(n,n);
+  detailDepth=new Float32Array(n*n);detailIds=new Int8Array(n*n);
  }
- mask.putImageData(silhouette,0,0);
+ detailDepth.fill(-1000);detailImage.data.fill(0);
+ raster(i,R,0,0,n/2,n/2,n/104,true,n,n,detailImage.data,detailDepth,detailIds);
+ detailCtx.putImageData(detailImage,0,0);
  ctx.save();
- ctx.globalCompositeOperation='destination-over';
- ctx.shadowColor='rgba(187,177,255,.42)';
+ ctx.shadowColor='rgba(187,177,255,.336)';
  ctx.shadowBlur=13*density;
- ctx.shadowOffsetX=w;
- ctx.drawImage(halo,-w,0,w,h);
+ hoverBox={i,x:originX-size/2,y:originY-size/2,size,n};
+ ctx.drawImage(detail,originX-size/2,originY-size/2,size,size);
  ctx.restore();
 }
 function layout(width,height){
@@ -195,7 +199,7 @@ function layout(width,height){
  const fullCSS=Math.min(width*(narrow ? .495 : .48)/92,(height-inset)/(narrow?222:211));
  return {axisX,midY,fullCSS,narrow,inset};
 }
-function raster(i,m,ox,oy,originX,originY,zoom,active,W,H,pix,depth,ids,key){
+function raster(i,m,ox,oy,originX,originY,zoom,active,W,H,pix,depth,ids){
   const {v,n,faces,buf}=bones[i],angle=(i-2)*.094,ca=Math.cos(angle),sa=Math.sin(angle);
   const [xx,xy,xz,yx,yy,yz,zx,zy,zz]=m;
   for(let j=0;j<v.length/3;j++){
@@ -222,7 +226,6 @@ function raster(i,m,ox,oy,originX,originY,zoom,active,W,H,pix,depth,ids,key){
     if(t<=depth[p])continue;
     depth[p]=t;ids[p]=i;
     let f=buf[a+3]*m+buf[b+3]*h+buf[c+3]*l;
-    if(key)shades[p]=Math.round(f*255);
     paint(pix,p,f,active,1);
    }
   }
@@ -255,7 +258,7 @@ function startFlight(now,width,height){
  const y=midY-fullCSS*(overview[3]*shift(roi)+overview[4]*(2-roi)*37);
  const destX=box.left+box.width/2,destY=box.top+reader.scrollTop+box.height/2;
  const transform=p=>{
-  const k=((1-p)*fullCSS+p*box.width/92)*104/side;
+  const k=((1-p)*fullCSS*(m.enlarged?hoverScale:1)+p*box.width/92)*104/side;
   return 'translate3d('+((1-p)*x+p*destX-side/2)+'px,'+((1-p)*y+p*destY-side/2)+'px,0) scale('+k+')';
  };
  const canvas=m.surface=gpu?.surface||flightCanvas;
@@ -318,7 +321,7 @@ function draw(now){
  const {axisX,midY,fullCSS,narrow,inset}=layout(width,height);
  const cx=axisX,cy=midY,unit=fullCSS;
  const lit=hover>=0&&target<0&&!motion&&!map.classList.contains("list");
- const pad=24;
+ const pad=28;
  const halfWidth=Math.min(width/2,Math.ceil(unit*51+pad));
  const halfHeight=Math.min(height/2,Math.ceil(unit*108+pad));
  const left=Math.floor(cx-halfWidth),top=Math.floor(cy-halfHeight);
@@ -345,16 +348,9 @@ function draw(now){
   depth.fill(-1000,0,W*H);
   if(!ids||ids.length<W*H)ids=new Int8Array(W*H);
   ids.fill(-1,0,W*H);
-  if(key&&(!shades||shades.length<W*H))shades=new Uint8Array(W*H);
  }
  const pix=img?.data;
- if(reuse&&lastHover!==hover){
-  for(let p=0;p<W*H;p++){
-   const id=ids[p];
-   if(id>=0&&(id===hover||id===lastHover))paint(pix,p,shades[p]/255,id===hover,1);
-  }
- }
- lastHover=hover;
+
 
  const full=fullCSS*scale;
  
@@ -364,7 +360,16 @@ function draw(now){
   const a=(i-2)*.094,ox=shift(i),oy=(2-i)*37;
   const x=(axisX-left)*scale,y=(midY-top)*scale;
   if(accelerated)gpu.bone(i,R,Math.cos(a),Math.sin(a),ox,oy,x,y,full,0,1,hover===i);
-  else raster(i,R,ox,oy,x,y,full,hover===i,W,H,pix,depth,ids,key);
+  else raster(i,R,ox,oy,x,y,full,false,W,H,pix,depth,ids);
+ }
+ // Hide the original silhouette under the enlarged one. Reuse the other
+ // four bones, including lighting and grain, without another mesh pass.
+ if(key&&(!reuse||lastHover!==hover)){
+  for(let p=0;p<W*H;p++){
+   if(ids[p]===hover&&hover>=0)pix[4*p+3]=0;
+   else if(reuse&&lastHover>=0&&ids[p]===lastHover)pix[4*p+3]=255;
+  }
+  lastHover=hover;
  }
  if(accelerated){
   ctx.clearRect(0,0,outW,outH);
@@ -377,12 +382,19 @@ function draw(now){
   ctx.clearRect(0,0,outW,outH);ctx.imageSmoothingEnabled=true;ctx.imageSmoothingQuality=moving?'medium':'high';
   ctx.drawImage(highRes,0,0,outW,outH);
  }
- if(lit&&!accelerated)glow(hover,outW,outH,density);
+ hoverBox=null;
+ if(lit&&key)drawHighlight(hover,fullCSS*density,(axisX-left)*density,(midY-top)*density,density);
  if(!progress&&!map.classList.contains('list')&&!reuse)placeLabels(height-inset,fullCSS,cx,narrow,midY);
 }
 function hit(e){
  if(!hitReady)return -1;
  const r=stage.getBoundingClientRect();
+ if(hoverBox&&hoverBox.i===hover){
+  const {x,y,size,n}=hoverBox;
+  const u=Math.floor(((e.clientX-r.left)*stage.width/r.width-x)*n/size);
+  const v=Math.floor(((e.clientY-r.top)*stage.height/r.height-y)*n/size);
+  if(u>=0&&u<n&&v>=0&&v<n&&detailImage.data[4*(v*n+u)+3])return hover;
+ }
  return ids?.[Math.floor((e.clientY-r.top)*H/r.height)*W+Math.floor((e.clientX-r.left)*W/r.width)]??-1
 }
 function highlight(i){if(i===hover)return;hover=i;links.forEach((a,j)=>a.classList.toggle('hover',i===j));update()}

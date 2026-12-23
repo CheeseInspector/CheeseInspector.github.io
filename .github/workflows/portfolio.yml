@@ -6,6 +6,7 @@ on:
       - portfolio.js
       - navigation.js
       - index.html
+      - Luka-Cepuran-Resume.pdf
       - viewer.js
       - portfolio.css
       - build-pages.cjs

@@ -1,0 +1,6 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" width="64" height="64">
+<title>Lumbar vertebra</title>
+<rect width="64" height="64" rx="15" fill="#32324d"/>
+<path fill="#f8ebdd" fill-rule="evenodd" d="M28 8Q32 4 36 8L37 16 44 20Q53 13 57 18Q61 23 54 27L47 30 46 38Q51 51 39 56Q32 59 25 56Q13 51 18 38L17 30 10 27Q3 23 7 18Q11 13 20 20L27 16ZM32 22Q28 22 24 28Q21 34 28 34H36Q43 34 40 28Q36 22 32 22Z"/>
+<path fill="#c2b5ee" d="M18 40Q32 34 46 40Q49 55 32 57Q15 55 18 40Z"/>
+</svg>
