@@ -1,3 +1,3 @@
 # github.io
 Personal Website for Luka Cepuran
-Created alongside ChatGPT Astra 6.3 
+All text is human written, website created alongside ChatGPT Astra 6.3 
