@@ -75,6 +75,28 @@ function focusRegion(){
  update();
 }
 function update(){if(!frame)frame=requestAnimationFrame(draw)}
+// Sample only the visible pixels of the highlighted level. Draw behind
+// the rendered spine so the halo never tints adjacent bones or hit targets.
+const halo=document.createElement('canvas');
+function glow(level,w,h,density){
+ const mw=Math.ceil(w/2),mh=Math.ceil(h/2);
+ if(halo.width!==mw||halo.height!==mh){halo.width=mw;halo.height=mh}
+ const mask=halo.getContext('2d'),silhouette=mask.createImageData(mw,mh);
+ for(let y=0;y<mh;y++){
+  const row=Math.floor((y+.5)*H/mh)*W;
+  for(let x=0;x<mw;x++){
+   if(ids[row+Math.floor((x+.5)*W/mw)]===level)silhouette.data[4*(y*mw+x)+3]=255;
+  }
+ }
+ mask.putImageData(silhouette,0,0);
+ ctx.save();
+ ctx.globalCompositeOperation='destination-over';
+ ctx.shadowColor='rgba(187,177,255,.65)';
+ ctx.shadowBlur=15*density;
+ ctx.shadowOffsetX=w;
+ ctx.drawImage(halo,-w,0,w,h);
+ ctx.restore();
+}
 function draw(now){
  frame=0;if(!stage.clientWidth){if(target<0){progress=0;motion=null;R=overview;map.classList.remove('moving')}return}if(!bones.length)return;
  if(motion){
@@ -108,8 +130,10 @@ function draw(now){
  const dx=fullCSS*(1-travel)*(overview[0]*shift(roi)+overview[1]*(2-roi)*37);
  const dy=fullCSS*(1-travel)*(overview[3]*shift(roi)+overview[4]*(2-roi)*37);
  const isolated=progress>=1/6;
- const halfWidth=Math.min(width/2,Math.ceil(unit*51+5));
- const halfHeight=Math.min(height/2,Math.ceil(unit*(isolated?51:108)+5));
+ const lit=hover>=0&&target<0&&!motion&&!map.classList.contains("list");
+ const pad=lit?24:5;
+ const halfWidth=Math.min(width/2,Math.ceil(unit*51+pad));
+ const halfHeight=Math.min(height/2,Math.ceil(unit*(isolated?51:108)+pad));
  const left=Math.floor(cx+(isolated?dx:0)-halfWidth),top=Math.floor(cy-(isolated?dy:0)-halfHeight);
  const cw=Math.ceil(2*halfWidth),ch=Math.ceil(2*halfHeight);
  const moving=motion||drag?.moved;
@@ -178,6 +202,7 @@ function draw(now){
   ctx.clearRect(0,0,outW,outH);ctx.imageSmoothingEnabled=true;ctx.imageSmoothingQuality=moving?'medium':'high';
   ctx.drawImage(highRes,0,0,outW,outH);
  }
+ if(lit)glow(hover,outW,outH,density);
  if(!progress&&!map.classList.contains('list'))placeLabels(height-inset,fullCSS,cx,narrow,midY);
  // Transfer the selected top view to the heading so it scrolls with the text.
  if(target>=0&&!motion&&icon){

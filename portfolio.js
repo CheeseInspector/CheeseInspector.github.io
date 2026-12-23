@@ -105,7 +105,6 @@ const portfolio = {
   ["Waterloo Engineering Society - Athletics Commissioner","January 2025 - Present"],
   ["University of Waterloo - Class Academic Representative","September 2023 - Present"],
   ["Waterloo Engineering - Orientation Leader (Yearly)","2024 - Present"],
-  ["University of Waterloo - Intramural Sports (Volleyball, Soccer, Spikeball)","2023 - Present"],
   ["Waterloo Engineering Society - Fitness and Fun Director","2024"]
  ],
  skillsHeading: "Skills & Proficiencies",
